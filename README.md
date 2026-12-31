@@ -159,7 +159,7 @@ $param = [
 请确认站点已启用该验证码接口、接口 `/captcha/pow/index/challenge` 可正常访问（返回 JSON），且浏览器未安装会注入自动化特征的扩展。
 
 **Q：能否自定义文案或配色？**
-样式集中在 `static/pow.css`，文案在 `static/pow.js` 的 `setState()` 调用处（`正在验证` / `验证通过` / `验证未通过，点击重试`），可按需微调，默认与 1tgCaptcha 登录页保持一致。
+样式集中在 `static/pow.css`，文案在 `static/pow.js` 的 `setState()` 调用处（`正在验证` / `验证通过` / `验证未通过，点击重试`），可按需微调。
 
 ## 许可
 
