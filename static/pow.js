@@ -15,7 +15,7 @@
     return POW_SEED_INLINE;
   }
 
-  // ---------------- 纯 JS SHA-256（与 1tgCaptcha 前端一致） ----------------
+  // ---------------- 纯 JS SHA-256 ----------------
   function sha256Hex(input) {
     var K = [
       0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
