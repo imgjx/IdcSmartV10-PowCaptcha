@@ -1,18 +1,18 @@
 /* 动态自动验证框：进入页面自动校验，无技术术语说明 */
-.pow-verify-box { position: relative; overflow: hidden; margin-bottom: 16px; padding: 11px 14px; min-height: 46px; box-sizing: border-box; border: 1px solid #e4e4e7; border-radius: 12px; background: #fafafa; display: flex; align-items: center; gap: 10px; font-size: 13px; color: #52525b; transition: border-color .25s ease, background-color .25s ease, box-shadow .25s ease; cursor: default; }
+.pow-verify-box { --pow-bg: #fafafa; --pow-border: #e4e4e7; --pow-text: #52525b; --pow-label: #27272a; --pow-accent: #18181b; position: relative; overflow: hidden; margin-bottom: 16px; padding: 11px 14px; min-height: 46px; box-sizing: border-box; border: 1px solid var(--pow-border); border-radius: 12px; background: var(--pow-bg); display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--pow-text); transition: border-color .25s ease, background-color .25s ease, box-shadow .25s ease; cursor: default; }
 .pow-verify-box .pow-ind { position: relative; width: 20px; height: 20px; flex: 0 0 20px; display: inline-flex; align-items: center; justify-content: center; }
-.pow-verify-box .pow-ring { width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 2.2px solid #e4e4e7; border-top-color: #18181b; animation: powSpin .75s linear infinite; transition: opacity .2s ease; }
+.pow-verify-box .pow-ring { width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 2.2px solid var(--pow-border); border-top-color: var(--pow-accent); animation: powSpin .75s linear infinite; transition: opacity .2s ease; }
 .pow-verify-box .pow-tick { position: absolute; inset: 0; width: 20px; height: 20px; color: #16a34a; opacity: 0; transform: scale(.6); transition: opacity .2s ease, transform .25s cubic-bezier(.2,.9,.3,1.4); }
 .pow-verify-box .pow-tick polyline { stroke-dasharray: 28; stroke-dashoffset: 28; }
 .pow-verify-box .pow-body { flex: 1; min-width: 0; display: flex; align-items: center; }
 .pow-verify-box .pow-line { display: inline-flex; align-items: center; gap: 3px; }
-.pow-verify-box .pow-label { font-weight: 600; font-size: 13px; color: #27272a; letter-spacing: .2px; }
+.pow-verify-box .pow-label { font-weight: 600; font-size: 13px; color: var(--pow-label); letter-spacing: .2px; }
 .pow-verify-box .pow-dots { display: inline-flex; align-items: center; gap: 2px; height: 14px; padding-left: 1px; }
 .pow-verify-box .pow-dots i { width: 3px; height: 3px; border-radius: 50%; background: #71717a; display: inline-block; animation: powDot 1.2s ease-in-out infinite; }
 .pow-verify-box .pow-dots i:nth-child(2) { animation-delay: .18s; }
 .pow-verify-box .pow-dots i:nth-child(3) { animation-delay: .36s; }
 .pow-verify-box .pow-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: transparent; overflow: hidden; }
-.pow-verify-box .pow-progress i { position: absolute; top: 0; bottom: 0; width: 40%; left: -40%; border-radius: 2px; background: linear-gradient(90deg, transparent, #52525b, #18181b); animation: powBar 1.15s ease-in-out infinite; }
+.pow-verify-box .pow-progress i { position: absolute; top: 0; bottom: 0; width: 40%; left: -40%; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--pow-text), var(--pow-accent)); animation: powBar 1.15s ease-in-out infinite; }
 
 .pow-verify-box[data-state="success"] { background: #f6fef9; border-color: #bbf7d0; }
 .pow-verify-box[data-state="success"] .pow-ring, .pow-verify-box[data-state="success"] .pow-dots, .pow-verify-box[data-state="success"] .pow-progress { display: none; }

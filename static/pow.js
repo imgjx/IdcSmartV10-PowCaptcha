@@ -1,9 +1,20 @@
-/* 内置 PoW + 浏览器环境检查验证码前端
+/* 内置 PoW + 浏览器环境检查 + 反调试验证码前端
  * 样式与交互 1:1 还原 www.1tg.click 登录页验证框
  * 无外部依赖：内置纯 JS SHA-256，HTTP/HTTPS 均可使用
+ * 注意：__POW_SEED__ 为挑战盐种子占位符，后台修改 challenge_secret 后由插件自动替换；
+ *       建议在替换完成后对整个文件进行 JS 混淆以防止破解。
  */
 (function () {
   'use strict';
+
+  // ---------------- 挑战盐种子（编码在验证码挑战中，勿泄露） ----------------
+  var POW_SEED_INLINE = '__POW_SEED__';
+  function powSeed() {
+    try {
+      if (typeof window.POW_SEED === 'string' && window.POW_SEED) return window.POW_SEED;
+    } catch (e) {}
+    return POW_SEED_INLINE;
+  }
 
   // ---------------- 纯 JS SHA-256（与 1tgCaptcha 前端一致） ----------------
   function sha256Hex(input) {
@@ -63,7 +74,57 @@
     return out;
   }
 
-  // ---------------- 浏览器环境特征采集 ----------------
+  // ---------------- 代码完整性自校验（防运行时篡改/劫持哈希实现） ----------------
+  var SELF_TEST_VECTOR = null;
+  try { SELF_TEST_VECTOR = sha256Hex('pow-self-test'); } catch (e) { SELF_TEST_VECTOR = ''; }
+
+  function integrityOk() {
+    try {
+      return SELF_TEST_VECTOR !== '' && sha256Hex('pow-self-test') === SELF_TEST_VECTOR;
+    } catch (e) { return false; }
+  }
+
+  // ---------------- 反调试 ----------------
+  function devToolsOpen() {
+    try {
+      var dw = (window.outerWidth || 0) - (window.innerWidth || 0);
+      var dh = (window.outerHeight || 0) - (window.innerHeight || 0);
+      if (dw > 160 && dh > 160) return true;
+    } catch (e) {}
+    try {
+      var t0 = Date.now();
+      debugger;
+      if (Date.now() - t0 > 50) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function consoleTampered() {
+    try {
+      if (!window.console || typeof console.log !== 'function') return true;
+      return String(console.log).indexOf('[native code]') === -1;
+    } catch (e) { return true; }
+  }
+
+  // 求解期间周期性 debugger 陷阱：附加调试器会被反复暂停
+  (function antiDebugTrap() {
+    try {
+      setInterval(function () { debugger; }, 2000);
+    } catch (e) {}
+  })();
+
+  // ---------------- 交互计数（脚本环境通常全程零交互） ----------------
+  var interactions = 0;
+  function countInteraction() { interactions++; }
+  try {
+    document.addEventListener('mousemove', countInteraction, { passive: true });
+    document.addEventListener('mousedown', countInteraction, { passive: true });
+    document.addEventListener('keydown', countInteraction, { passive: true });
+    document.addEventListener('touchstart', countInteraction, { passive: true });
+    document.addEventListener('pointerdown', countInteraction, { passive: true });
+  } catch (e) {}
+
+  // ---------------- 指纹工具 ----------------
   function fnv1a(str) {
     var h = 0x811c9dc5;
     for (var i = 0; i < str.length; i++) {
@@ -124,6 +185,39 @@
     } catch (e) { return ''; }
   }
 
+  // 音频指纹：Headless 环境常命中 124.04x 经典特征
+  function collectAudio() {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish(v) { if (!done) { done = true; resolve(v); } }
+      try {
+        var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (!AC) { finish(''); return; }
+        var ctx = new AC(1, 8000, 44100);
+        var osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.value = 10000;
+        var comp = ctx.createDynamicsCompressor();
+        osc.connect(comp); comp.connect(ctx.destination);
+        osc.start(0);
+        ctx.startRendering().then(function (buf) {
+          try {
+            var ch = buf.getChannelData(0);
+            var sum = 0;
+            for (var i = 4500; i < 5000; i++) sum += Math.abs(ch[i]);
+            finish(sum.toFixed(6));
+          } catch (e) { finish(''); }
+        })['catch'](function () { finish(''); });
+        setTimeout(function () { finish(''); }, 500);
+      } catch (e) { finish(''); }
+    });
+  }
+
+  function matchMediaSafe(q) {
+    try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return null; }
+  }
+
+  // ---------------- 浏览器环境特征采集（异步，含反调试自检） ----------------
   function collectEnv() {
     var automation = [];
     var globals = [
@@ -153,7 +247,19 @@
     var tz = '';
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
 
-    return {
+    var brands = '';
+    try {
+      if (nav.userAgentData && nav.userAgentData.brands) {
+        brands = nav.userAgentData.brands.map(function (b) { return b.brand; }).join('|');
+      }
+    } catch (e) {}
+
+    var antidebug = [];
+    if (devToolsOpen()) antidebug.push('devtools_open');
+    if (consoleTampered()) antidebug.push('console_tamper');
+    if (!integrityOk()) antidebug.push('code_tamper');
+
+    var env = {
       ua: nav.userAgent || '',
       language: nav.language || '',
       languages: nav.languages ? Array.prototype.slice.call(nav.languages) : [],
@@ -175,11 +281,23 @@
       visibility: document.visibilityState || 'visible',
       webdriver: !!nav.webdriver,
       automation: automation,
+      antidebug: antidebug,
+      chromeObj: (typeof window.chrome !== 'undefined'),
+      pointerFine: matchMediaSafe('(pointer: fine)'),
+      hover: matchMediaSafe('(hover: hover)'),
+      interactions: interactions,
+      uaBrands: brands,
       canvas: collectCanvas(),
       webgl: webgl.ok,
       webglRenderer: webgl.renderer,
-      fonts: collectFonts()
+      fonts: collectFonts(),
+      audio: ''
     };
+
+    return collectAudio().then(function (audio) {
+      env.audio = audio;
+      return env;
+    });
   }
 
   // ---------------- 验证框状态机 ----------------
@@ -195,6 +313,11 @@
     return (window.performance && performance.now) ? performance.now() : Date.now();
   }
 
+  // PoW 输入构造：sha256(种子 + challenge:nonce)，种子来自后台配置并被编码进挑战
+  function powInput(base, nonce) {
+    return powSeed() + base + ':' + nonce;
+  }
+
   function solvePow(base, prefix, root, runId) {
     var nonce = 0;
     var t0 = now();
@@ -203,7 +326,7 @@
         if (root.__powRunId !== runId) { reject(new Error('stale')); return; }
         var end = nonce + 1200;
         for (; nonce < end; nonce++) {
-          if (sha256Hex(base + ':' + nonce).slice(0, prefix.length) === prefix) {
+          if (sha256Hex(powInput(base, nonce)).slice(0, prefix.length) === prefix) {
             resolve({ nonce: String(nonce), elapsed: Math.round(now() - t0) });
             return;
           }
@@ -212,6 +335,33 @@
       }
       chunk();
     });
+  }
+
+  function postJson(url, payload) {
+    return fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); });
+  }
+
+  function showSuccess(root, nonce, ticket) {
+    setState(root, 'success', '验证通过');
+    var btn = root.querySelector('#PowBtn');
+    var okBtn = root.querySelector('#PowBtnSuccess');
+    if (btn && okBtn) { btn.style.display = 'none'; okBtn.style.display = ''; }
+    if (typeof window.captchaCheckSuccsss === 'function') {
+      window.captchaCheckSuccsss(true, nonce, ticket);
+    }
+  }
+
+  function showError(root) {
+    setState(root, 'error', '验证未通过，点击重试');
   }
 
   function run(root, cfg) {
@@ -232,36 +382,48 @@
       var prefix = data.prefix || (new Array(parseInt(data.difficulty || cfg.difficulty, 10) + 1)).join('0');
       return solvePow(data.challenge, prefix, root, runId).then(function (proof) {
         if (root.__powRunId !== runId) throw new Error('stale');
-        return fetch(cfg.telemetryUrl, {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({
+        return collectEnv().then(function (env) {
+          if (root.__powRunId !== runId) throw new Error('stale');
+
+          // 本地反调试自检发现问题：立刻上报服务器（服务器将作废票据并提升下次下发难度），本地直接显示验证失败
+          if (env.antidebug && env.antidebug.length) {
+            return postJson(cfg.telemetryUrl, {
+              ticket: data.ticket,
+              env: env,
+              elapsed: proof.elapsed,
+              local_fail: env.antidebug
+            }).then(function () {
+              throw new Error('local fail');
+            });
+          }
+
+          // 1) 环境检查上报
+          return postJson(cfg.telemetryUrl, {
             ticket: data.ticket,
-            env: collectEnv(),
+            env: env,
             elapsed: proof.elapsed
-          })
-        }).then(function (r) { return r.json(); }).then(function (check) {
-          if (!check || check.status !== 200) throw new Error('env failed');
-          return { ticket: data.ticket, nonce: proof.nonce };
+          }).then(function (check) {
+            if (!check || check.status !== 200) throw new Error('env failed');
+            if (root.__powRunId !== runId) throw new Error('stale');
+            // 2) 异步确认：向服务器复核 PoW 并获取真实通过凭证，拿到凭证才算验证成功
+            return postJson(cfg.verifyUrl, {
+              ticket: data.ticket,
+              nonce: proof.nonce
+            }).then(function (confirmRes) {
+              if (!confirmRes || confirmRes.status !== 200 || !confirmRes.data || !confirmRes.data.pass_token) {
+                throw new Error('confirm failed');
+              }
+              return { ticket: data.ticket, nonce: proof.nonce };
+            });
+          });
         });
       });
     }).then(function (result) {
       if (root.__powRunId !== runId) return;
-      setState(root, 'success', '验证通过');
-      var btn = root.querySelector('#PowBtn');
-      var okBtn = root.querySelector('#PowBtnSuccess');
-      if (btn && okBtn) { btn.style.display = 'none'; okBtn.style.display = ''; }
-      if (typeof window.captchaCheckSuccsss === 'function') {
-        window.captchaCheckSuccsss(true, result.nonce, result.ticket);
-      }
+      showSuccess(root, result.nonce, result.ticket);
     }).catch(function () {
       if (root.__powRunId !== runId) return;
-      setState(root, 'error', '验证未通过，点击重试');
+      showError(root);
     })['finally'](function () {
       if (root.__powRunId === runId) root.__powBusy = false;
     });

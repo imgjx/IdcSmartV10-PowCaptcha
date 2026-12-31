@@ -11,6 +11,8 @@ class PowLogic
     public function describe($is_admin = false)
     {
         $config = (new Pow())->Config();
+        # 种子同步：后台 challenge_secret 变化时自动覆盖 JS 文件
+        (new PowService())->syncSecret();
         $css = $this->asset('static/pow.css');
         $js  = $this->asset('static/pow.js');
 
@@ -20,6 +22,7 @@ class PowLogic
         $clientConfig = array(
             'challengeUrl' => $root . '/captcha/pow/index/challenge',
             'telemetryUrl' => $root . '/captcha/pow/index/telemetry',
+            'verifyUrl'    => $root . '/captcha/pow/index/confirm',
             'admin'        => (bool)$is_admin,
             'difficulty'   => max(3, min(6, intval($config['difficulty']))),
         );
@@ -45,12 +48,24 @@ class PowLogic
                 . '</div>';
         }
 
+        # 种子兜底注入（混淆后的 pow.js 也能从这里取到种子），与 pow.seed.js 内容一致
+        $seedJson = json_encode(
+            (string)$config['challenge_secret'],
+            JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        );
+        $seedJs = 'window.POW_SEED=' . $seedJson . ';';
+
+        # 卡片颜色自定义：校验合法颜色值后以 CSS 变量注入
+        $vars = $this->cardVars($config);
+
         $html = '<style id="pow-captcha-style">' . $css . '</style>'
+            . ($vars !== '' ? '<style id="pow-captcha-card-vars">.pow-verify-box{' . $vars . '}</style>' : '')
             . '<div class="pow-captcha-root" data-pow-admin="' . ($is_admin ? '1' : '0') . '">'
             . $box
             . $adminButtons
             . '</div>'
             . '<script>window.PowConfig = ' . $clientConfigJson . ';</script>'
+            . '<script>' . $seedJs . '</script>'
             . '<script>' . $js . '</script>';
 
         return $html;
@@ -66,5 +81,39 @@ class PowLogic
     {
         $file = dirname(__DIR__) . '/' . $relative;
         return is_file($file) ? file_get_contents($file) : '';
+    }
+
+    /**
+     * 校验后台配置的卡片颜色并生成 CSS 变量串（非法值直接忽略，保持默认外观）
+     */
+    private function cardVars($config)
+    {
+        $map = array(
+            'card_bg'     => '--pow-bg',
+            'card_border' => '--pow-border',
+            'card_text'   => '--pow-text',
+            'card_label'  => '--pow-label',
+            'card_accent' => '--pow-accent',
+        );
+        $parts = array();
+        foreach ($map as $key => $var) {
+            $color = isset($config[$key]) ? trim((string)$config[$key]) : '';
+            if ($color === '' || !$this->isColor($color)) {
+                continue;
+            }
+            $parts[] = $var . ':' . $color;
+        }
+        return implode(';', $parts);
+    }
+
+    private function isColor($color)
+    {
+        if (preg_match('/^#[0-9a-fA-F]{3,8}$/', $color)) {
+            return true;
+        }
+        if (preg_match('/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(,\s*(0|1|0?\.\d+)\s*)?\)$/', $color)) {
+            return true;
+        }
+        return false;
     }
 }

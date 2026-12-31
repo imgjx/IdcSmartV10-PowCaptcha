@@ -8,7 +8,7 @@ use think\facade\Db;
 /**
  * @desc 内置 PoW + 浏览器环境检查验证（无需第三方密钥）
  * @author Pow
- * @version 0.1.0
+ * @version 0.1.1
  */
 class Pow extends Plugin
 {
@@ -17,7 +17,7 @@ class Pow extends Plugin
         'title'       => '内置 PoW 环境验证',
         'description' => '内置 SHA-256 工作量证明 + 浏览器环境检查，无需第三方密钥，样式 1:1 还原 1tgCaptcha 登录页验证框',
         'author'      => 'Pow',
-        'version'     => '0.1.0',
+        'version'     => '0.1.1',
         'help_url'    => '',
         'author_url'  => '',
         'url'         => '',
