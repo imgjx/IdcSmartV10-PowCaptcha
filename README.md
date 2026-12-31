@@ -1,6 +1,6 @@
-![Version](https://img.shields.io/badge/version-0.1.0-orange) ![PHP](https://img.shields.io/badge/PHP-7.4-777BB4?logo=php&logoColor=white) ![License: MITNC](https://img.shields.io/badge/License-MITNC-green.svg)
+# IdcsmartV10-PowCaptcha
 
-# Pow：内置 PoW + 浏览器环境检查验证码
+![Version](https://img.shields.io/badge/version-0.1.0-orange) ![PHP](https://img.shields.io/badge/PHP-7.4-777BB4?logo=php&logoColor=white) ![License: MITNC](https://img.shields.io/badge/License-MITNC-green.svg)
 
 智简魔方业务管理系统 V10 图形验证码插件。**无需任何第三方密钥或外部接口**，全部校验在自有服务器完成：进入页面自动签发 SHA-256 挑战，浏览器静默求解工作量证明并上报环境特征，全部通过后回调系统完成验证。
 
